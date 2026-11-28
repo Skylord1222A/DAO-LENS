@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: "DM Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    background-color: #090C10;
+    color: #E6EDF3;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: #090C10;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Even Realities G2 Waveguide Subtle Scanline & Phosphor Grid */
+.g2-waveguide-surface {
+  background-color: #050A06;
+  background-image:
+    linear-gradient(rgba(0, 255, 102, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 255, 102, 0.015) 1px, transparent 1px);
+  background-size: 100% 3px, 12px 100%;
+}
+
+.g2-phosphor-glow {
+  text-shadow: 0 0 8px rgba(0, 255, 102, 0.38);
+}
+
+/* Subtle custom scrollbar for dark companion feed */
+.companion-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.companion-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.companion-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 3px;
+}
+
+.companion-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
