@@ -1,0 +1,1696 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#000000" />
+    <title>DAO Lens // G2 HUD</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "@evenrealities/even_hub_sdk": "/vendor/even_hub_sdk.js"
+        }
+      }
+    </script>
+    <style>
+      :root {
+        color-scheme: dark;
+        --g0: #000000;
+        --g1: #041004;
+        --g2: #082008;
+        --g3: #0c300c;
+        --g4: #104010;
+        --g5: #145014;
+        --g6: #186018;
+        --g7: #1c701c;
+        --g8: #208020;
+        --g9: #248824;
+        --g10: #289028;
+        --g11: #2ca02c;
+        --g12: #30b030;
+        --g13: #38c038;
+        --g14: #48d048;
+        --g15: #79ff86;
+        font-family: "Courier New", "Lucida Console", monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      html,
+      body {
+        min-height: 100%;
+        margin: 0;
+        background: var(--g0);
+      }
+
+      body {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        padding: 28px 16px;
+        overflow-x: auto;
+        color: var(--g12);
+        -webkit-font-smoothing: none;
+        text-rendering: geometricPrecision;
+      }
+
+      .g2-frame {
+        position: relative;
+        flex: 0 0 auto;
+        width: 576px;
+        height: 288px;
+        padding: 8px;
+        overflow: hidden;
+        background: var(--g0);
+        border: 2px solid var(--g10);
+        box-shadow:
+          0 0 0 1px var(--g0),
+          0 0 26px rgba(40, 144, 40, 0.22);
+        cursor: crosshair;
+      }
+
+      .g2-frame::after {
+        position: absolute;
+        inset: 2px;
+        z-index: 2;
+        pointer-events: none;
+        content: "";
+        background: repeating-linear-gradient(
+          to bottom,
+          transparent 0,
+          transparent 2px,
+          rgba(0, 0, 0, 0.14) 2px,
+          rgba(0, 0, 0, 0.14) 3px
+        );
+      }
+
+      .g2-screen {
+        position: relative;
+        z-index: 1;
+        display: grid;
+        grid-template-rows: 24px 44px repeat(3, 48px) 32px;
+        gap: 4px;
+        width: 100%;
+        height: 100%;
+      }
+
+      .hud-status {
+        display: grid;
+        grid-template-columns: 76px 92px minmax(0, 1fr);
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        border-bottom: 1px solid var(--g7);
+      }
+
+      .status-mode,
+      .status-badge,
+      .status-countdown {
+        overflow: hidden;
+        font-size: 9px;
+        font-weight: 700;
+        line-height: 18px;
+        letter-spacing: 0.8px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .status-mode {
+        height: 20px;
+        padding: 0 6px;
+        appearance: none;
+        color: var(--g0);
+        background: var(--g13);
+        border: 1px solid var(--g15);
+        border-radius: 0;
+        font: inherit;
+        font-size: 9px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .status-mode:hover,
+      .status-mode:focus-visible {
+        background: var(--g15);
+        outline: none;
+      }
+
+      .status-mode.is-radar {
+        color: var(--g15);
+        background: var(--g3);
+      }
+
+      .status-badge {
+        color: var(--g12);
+      }
+
+      .status-badge.is-urgent {
+        color: var(--g0);
+        background: var(--g14);
+        text-align: center;
+      }
+
+      .status-countdown {
+        color: var(--g11);
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .hud-header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: 22px 18px;
+        column-gap: 12px;
+        min-width: 0;
+        padding: 0 2px;
+      }
+
+      .hud-brand {
+        grid-column: 1;
+        color: var(--g8);
+        font-size: 8px;
+        font-weight: 700;
+        line-height: 12px;
+        letter-spacing: 1.6px;
+      }
+
+      .hud-dao {
+        grid-column: 1;
+        overflow: hidden;
+        color: var(--g15);
+        font-size: 18px;
+        font-weight: 700;
+        line-height: 22px;
+        letter-spacing: 1px;
+        text-overflow: ellipsis;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+
+      .hud-title {
+        grid-column: 1;
+        overflow: hidden;
+        color: var(--g11);
+        font-size: 10px;
+        font-weight: 700;
+        line-height: 14px;
+        letter-spacing: 0.5px;
+        text-overflow: ellipsis;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+
+      .hud-position {
+        grid-column: 2;
+        grid-row: 1 / 3;
+        align-self: center;
+        color: var(--g13);
+        font-size: 22px;
+        font-weight: 700;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 1px;
+      }
+
+      .feed-cards,
+      .radar-list {
+        grid-row: 3 / 6;
+        display: grid;
+        grid-template-rows: repeat(3, minmax(0, 1fr));
+        gap: 4px;
+        min-width: 0;
+        min-height: 0;
+      }
+
+      .hud-card {
+        display: grid;
+        grid-template-columns: 84px minmax(0, 1fr);
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        margin: 0;
+        padding: 4px 8px;
+        overflow: hidden;
+        appearance: none;
+        color: inherit;
+        background: var(--g1);
+        border: 1px solid var(--g7);
+        border-radius: 0;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+
+      .hud-card-label {
+        color: var(--g9);
+        font-size: 9px;
+        font-weight: 700;
+        line-height: 12px;
+        letter-spacing: 0.4px;
+        white-space: nowrap;
+      }
+
+      .hud-card-value {
+        overflow: hidden;
+        color: var(--g15);
+        font-size: 14px;
+        font-weight: 700;
+        line-height: 17px;
+        letter-spacing: 0.1px;
+        text-overflow: ellipsis;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+
+      .hud-card-risk {
+        border-color: var(--g8);
+      }
+
+      .hud-card-risk .hud-card-value {
+        color: var(--g14);
+      }
+
+      .hud-card-action {
+        border-color: var(--g10);
+      }
+
+      .hud-card:hover:not(:disabled),
+      .hud-card:focus-visible {
+        background: var(--g2);
+        border-color: var(--g13);
+        box-shadow:
+          inset 0 0 12px rgba(56, 192, 56, 0.12),
+          0 0 8px rgba(56, 192, 56, 0.14);
+        outline: none;
+      }
+
+      .hud-card:disabled {
+        cursor: default;
+      }
+
+      .radar-row {
+        display: grid;
+        grid-template-columns: 30px minmax(0, 1fr) 62px;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        padding: 4px 8px;
+        appearance: none;
+        color: inherit;
+        background: var(--g1);
+        border: 1px solid var(--g6);
+        border-radius: 0;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+
+      .radar-row.is-active {
+        background: var(--g3);
+        border-color: var(--g13);
+      }
+
+      .radar-index {
+        color: var(--g11);
+        font-size: 16px;
+        font-weight: 700;
+      }
+
+      .radar-copy {
+        min-width: 0;
+      }
+
+      .radar-title {
+        display: block;
+        overflow: hidden;
+        color: var(--g15);
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 15px;
+        text-overflow: ellipsis;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+
+      .radar-meta {
+        display: block;
+        overflow: hidden;
+        color: var(--g9);
+        font-size: 8px;
+        font-weight: 700;
+        line-height: 11px;
+        letter-spacing: 0.6px;
+        text-overflow: ellipsis;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+
+      .radar-time {
+        color: var(--g14);
+        font-size: 13px;
+        font-weight: 700;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .hud-actions {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        min-width: 0;
+        border-top: 1px solid var(--g6);
+      }
+
+      .hud-nav,
+      .feed-actions {
+        display: flex;
+        gap: 4px;
+      }
+
+      .hud-button {
+        height: 24px;
+        padding: 0 7px;
+        appearance: none;
+        color: var(--g13);
+        background: var(--g2);
+        border: 1px solid var(--g8);
+        border-radius: 0;
+        font: inherit;
+        font-size: 8px;
+        font-weight: 700;
+        line-height: 22px;
+        letter-spacing: 0.4px;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+
+      .hud-button:hover:not(:disabled),
+      .hud-button:focus-visible,
+      .hud-button.is-highlighted {
+        color: var(--g0);
+        background: var(--g14);
+        border-color: var(--g15);
+        outline: none;
+      }
+
+      .hud-button:disabled {
+        color: var(--g6);
+        background: var(--g1);
+        border-color: var(--g4);
+        cursor: default;
+      }
+
+      .hud-sync {
+        min-width: 0;
+        margin-left: auto;
+        overflow: hidden;
+        color: var(--g9);
+        font-size: 8px;
+        font-weight: 700;
+        letter-spacing: 0.6px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .hud-sync.is-error {
+        color: var(--g14);
+      }
+
+      .raw-text-dialog {
+        position: fixed;
+        inset: auto;
+        z-index: 20;
+        width: 556px;
+        height: 268px;
+        max-width: none;
+        max-height: none;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        color: var(--g13);
+        background: var(--g0);
+        border: 1px solid var(--g13);
+        border-radius: 0;
+        box-shadow:
+          0 0 18px rgba(56, 192, 56, 0.24),
+          inset 0 0 22px rgba(56, 192, 56, 0.08);
+      }
+
+      .raw-text-dialog::backdrop {
+        background: transparent;
+      }
+
+      .raw-text-layout {
+        display: grid;
+        grid-template-rows: 22px 22px minmax(0, 1fr) 16px;
+        gap: 4px;
+        height: 100%;
+        padding: 8px;
+      }
+
+      .raw-text-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-width: 0;
+        border-bottom: 1px solid var(--g6);
+      }
+
+      .raw-text-kicker {
+        color: var(--g13);
+        font-size: 9px;
+        font-weight: 700;
+        line-height: 20px;
+        letter-spacing: 1px;
+      }
+
+      .raw-text-close {
+        height: 20px;
+        padding: 0 8px;
+        appearance: none;
+        color: var(--g0);
+        background: var(--g13);
+        border: 1px solid var(--g15);
+        border-radius: 0;
+        font: inherit;
+        font-size: 8px;
+        font-weight: 700;
+        line-height: 18px;
+        cursor: pointer;
+      }
+
+      .raw-text-close:hover,
+      .raw-text-close:focus-visible {
+        background: var(--g15);
+        outline: none;
+      }
+
+      .raw-text-title {
+        overflow: hidden;
+        color: var(--g14);
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 22px;
+        letter-spacing: 0.5px;
+        text-overflow: ellipsis;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+
+      .raw-text-body {
+        min-width: 0;
+        min-height: 0;
+        padding: 6px 8px;
+        overflow: auto;
+        color: var(--g15);
+        background: var(--g1);
+        border: 1px solid var(--g7);
+        font-size: 10px;
+        font-weight: 700;
+        line-height: 14px;
+        overflow-wrap: anywhere;
+        scrollbar-color: var(--g10) var(--g1);
+        scrollbar-width: thin;
+        white-space: pre-wrap;
+        outline: none;
+      }
+
+      .raw-text-body:focus-visible {
+        border-color: var(--g13);
+        box-shadow: inset 0 0 12px rgba(56, 192, 56, 0.1);
+      }
+
+      .raw-text-hint {
+        color: var(--g8);
+        font-size: 8px;
+        font-weight: 700;
+        line-height: 16px;
+        letter-spacing: 0.6px;
+      }
+
+      .dev-panel {
+        width: 576px;
+        max-width: calc(100vw - 32px);
+        padding-top: 14px;
+        border-top: 1px solid var(--g4);
+      }
+
+      .dev-heading {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 10px;
+      }
+
+      .dev-title {
+        margin: 0;
+        color: var(--g12);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 1.5px;
+        text-transform: uppercase;
+      }
+
+      .dev-hint {
+        color: var(--g8);
+        font-size: 9px;
+        white-space: nowrap;
+      }
+
+      .dev-form {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 8px;
+      }
+
+      .dev-input,
+      .dev-submit {
+        height: 40px;
+        border-radius: 0;
+        font: inherit;
+      }
+
+      .dev-input {
+        min-width: 0;
+        padding: 0 12px;
+        color: var(--g14);
+        background: var(--g1);
+        border: 1px solid var(--g6);
+        outline: none;
+        font-size: 12px;
+      }
+
+      .dev-input::placeholder {
+        color: var(--g6);
+      }
+
+      .dev-input:focus {
+        border-color: var(--g11);
+      }
+
+      .dev-submit {
+        padding: 0 14px;
+        color: var(--g0);
+        background: var(--g13);
+        border: 1px solid var(--g15);
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.4px;
+        cursor: pointer;
+      }
+
+      .dev-submit:hover:not(:disabled),
+      .dev-submit:focus-visible {
+        background: var(--g15);
+        outline: none;
+      }
+
+      .dev-submit.is-secondary {
+        color: var(--g13);
+        background: var(--g2);
+        border-color: var(--g8);
+      }
+
+      .dev-submit.is-secondary:hover:not(:disabled),
+      .dev-submit.is-secondary:focus-visible {
+        color: var(--g0);
+        background: var(--g14);
+      }
+
+      .dev-submit:disabled {
+        color: var(--g7);
+        background: var(--g3);
+        border-color: var(--g6);
+        cursor: wait;
+      }
+
+      .dev-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 8px;
+      }
+
+      .dev-status {
+        min-height: 16px;
+        margin-top: 8px;
+        color: var(--g9);
+        font-size: 10px;
+        line-height: 16px;
+      }
+
+      .dev-status.is-error {
+        color: var(--g14);
+      }
+
+      @media (max-width: 607px) {
+        body {
+          justify-content: flex-start;
+        }
+
+        .dev-form {
+          grid-template-columns: 1fr;
+        }
+
+        .dev-hint {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section
+        class="g2-frame"
+        id="g2-hud"
+        aria-label="Even Realities G2 576 by 288 monochrome HUD"
+      >
+        <div class="g2-screen">
+          <div class="hud-status">
+            <button class="status-mode" id="mode-button" type="button">
+              [FEED]
+            </button>
+            <span class="status-badge" id="status-badge">PENDING</span>
+            <span class="status-countdown" id="status-countdown">NEXT: --</span>
+          </div>
+
+          <header class="hud-header" id="feed-header">
+            <span class="hud-brand">DAO LENS // G2</span>
+            <span class="hud-dao" id="dao-name">CONNECTING</span>
+            <span class="hud-title" id="proposal-title">WAITING FOR PROPOSALS</span>
+            <span class="hud-position" id="proposal-position">--/--</span>
+          </header>
+
+          <div class="feed-cards" id="feed-cards">
+            <button
+              class="hud-card"
+              id="card1-button"
+              type="button"
+              aria-haspopup="dialog"
+              aria-controls="raw-text-dialog"
+            >
+              <span class="hud-card-label" id="card1-label">[1] TL;DR</span>
+              <span class="hud-card-value" id="card1-tldr">LOADING</span>
+            </button>
+            <button
+              class="hud-card hud-card-risk"
+              id="card2-button"
+              type="button"
+              aria-haspopup="dialog"
+              aria-controls="raw-text-dialog"
+            >
+              <span class="hud-card-label" id="card2-label">[2] RISK</span>
+              <span class="hud-card-value" id="card2-risk">LOADING</span>
+            </button>
+            <button
+              class="hud-card hud-card-action"
+              id="card3-button"
+              type="button"
+              aria-haspopup="dialog"
+              aria-controls="raw-text-dialog"
+            >
+              <span class="hud-card-label" id="card3-label">[3] ACTION</span>
+              <span class="hud-card-value" id="card3-action">LOADING</span>
+            </button>
+          </div>
+
+          <div class="radar-list" id="radar-list" role="listbox" hidden></div>
+
+          <footer class="hud-actions">
+            <div class="hud-nav">
+              <button class="hud-button" id="prev-button" type="button">
+                ◀ PREV
+              </button>
+              <button class="hud-button" id="next-button" type="button">
+                NEXT ▶
+              </button>
+            </div>
+            <div class="feed-actions" id="feed-actions">
+              <button class="hud-button" id="vote-for-button" type="button">
+                [VOTE FOR]
+              </button>
+              <button class="hud-button" id="vote-against-button" type="button">
+                [VOTE AGAINST]
+              </button>
+              <button class="hud-button" id="quick-reply-button" type="button">
+                [QUICK REPLY]
+              </button>
+              <button class="hud-button" id="tg-digest-button" type="button">
+                [TG DIGEST]
+              </button>
+            </div>
+            <button
+              class="hud-button"
+              id="ack-button"
+              type="button"
+              hidden
+            >
+              [ACK DEADLINE]
+            </button>
+            <span class="hud-sync" id="hud-sync">SYNC 2S</span>
+          </footer>
+        </div>
+
+        <dialog
+          class="raw-text-dialog"
+          id="raw-text-dialog"
+          aria-labelledby="raw-text-title"
+        >
+          <div class="raw-text-layout">
+            <div class="raw-text-toolbar">
+              <span class="raw-text-kicker">[RAW TEXT]</span>
+              <button
+                class="raw-text-close"
+                id="raw-text-close"
+                type="button"
+              >
+                [CLOSE]
+              </button>
+            </div>
+            <div class="raw-text-title" id="raw-text-title"></div>
+            <div
+              class="raw-text-body"
+              id="raw-text-body"
+              role="document"
+              aria-label="Full raw proposal or Telegram group messages"
+              tabindex="0"
+            ></div>
+            <div class="raw-text-hint">[ESC] CLOSE // [TAB] FOCUS // SCROLL TO READ</div>
+          </div>
+        </dialog>
+      </section>
+
+      <section class="dev-panel" aria-labelledby="dev-title">
+        <div class="dev-heading">
+          <h1 class="dev-title" id="dev-title">Developer Demo Dock</h1>
+          <span class="dev-hint" id="link-status">LINK: CHECKING</span>
+        </div>
+        <form class="dev-form" id="analyze-form">
+          <input
+            class="dev-input"
+            id="proposal-text"
+            name="text"
+            type="text"
+            maxlength="20000"
+            autocomplete="off"
+            placeholder="Paste a DAO proposal or ask a question"
+            aria-label="DAO proposal text"
+            required
+          />
+          <button class="dev-submit" id="analyze-button" type="submit">
+            Analyze Proposal
+          </button>
+        </form>
+        <div class="dev-actions">
+          <button class="dev-submit is-secondary" id="voice-button" type="button">
+            Voice Ask (Mic)
+          </button>
+          <button class="dev-submit is-secondary" id="sync-button" type="button">
+            Sync Live Snapshot
+          </button>
+          <button class="dev-submit is-secondary" id="seed-button" type="button">
+            Simulate Busy TG Group + Deadlines
+          </button>
+          <button class="dev-submit is-secondary" id="urgent-button" type="button">
+            Trigger Urgent Alert
+          </button>
+        </div>
+        <div class="dev-status" id="dev-status" role="status" aria-live="polite">
+          Ready.
+        </div>
+      </section>
+    </main>
+
+    <script type="module">
+      import {
+        OsEventTypeList,
+        StartUpPageCreateResult,
+        waitForEvenAppBridge,
+      } from '@evenrealities/even_hub_sdk';
+
+      const daoName = document.querySelector('#dao-name');
+      const proposalTitle = document.querySelector('#proposal-title');
+      const proposalPosition = document.querySelector('#proposal-position');
+      const card1 = document.querySelector('#card1-tldr');
+      const card2 = document.querySelector('#card2-risk');
+      const card3 = document.querySelector('#card3-action');
+      const card1Label = document.querySelector('#card1-label');
+      const card2Label = document.querySelector('#card2-label');
+      const card3Label = document.querySelector('#card3-label');
+      const modeButton = document.querySelector('#mode-button');
+      const statusBadge = document.querySelector('#status-badge');
+      const statusCountdown = document.querySelector('#status-countdown');
+      const feedHeader = document.querySelector('#feed-header');
+      const g2Screen = document.querySelector('.g2-screen');
+      const feedCards = document.querySelector('#feed-cards');
+      const summaryCards = [...feedCards.querySelectorAll('.hud-card')];
+      const rawTextDialog = document.querySelector('#raw-text-dialog');
+      const rawTextTitle = document.querySelector('#raw-text-title');
+      const rawTextBody = document.querySelector('#raw-text-body');
+      const rawTextClose = document.querySelector('#raw-text-close');
+      const feedActions = document.querySelector('#feed-actions');
+      const radarList = document.querySelector('#radar-list');
+      const prevButton = document.querySelector('#prev-button');
+      const nextButton = document.querySelector('#next-button');
+      const voteForButton = document.querySelector('#vote-for-button');
+      const voteAgainstButton = document.querySelector('#vote-against-button');
+      const quickReplyButton = document.querySelector('#quick-reply-button');
+      const tgDigestButton = document.querySelector('#tg-digest-button');
+      const ackButton = document.querySelector('#ack-button');
+      const hudSync = document.querySelector('#hud-sync');
+      const g2Hud = document.querySelector('#g2-hud');
+      const analyzeForm = document.querySelector('#analyze-form');
+      const proposalText = document.querySelector('#proposal-text');
+      const analyzeButton = document.querySelector('#analyze-button');
+      const voiceButton = document.querySelector('#voice-button');
+      const syncButton = document.querySelector('#sync-button');
+      const seedButton = document.querySelector('#seed-button');
+      const urgentButton = document.querySelector('#urgent-button');
+      const devStatus = document.querySelector('#dev-status');
+      const linkStatus = document.querySelector('#link-status');
+
+      let proposals = [];
+      let events = [];
+      let urgentAlert = null;
+      let mode = 'feed';
+      let proposalIndex = 0;
+      let eventIndex = 0;
+      let actionIndex = 0;
+      let latestProposalId = null;
+      let latestUrgentId = null;
+      let initialStateLoaded = false;
+      let refreshInProgress = false;
+      let actionInProgress = false;
+      let digestInProgress = false;
+      let demoInProgress = false;
+      let recognition = null;
+      let bridge = null;
+      let nativePageReady = false;
+      let lastNativeContent = '';
+      let lastRawTextTrigger = null;
+
+      function setStatus(message, isError = false) {
+        devStatus.textContent = message;
+        devStatus.classList.toggle('is-error', isError);
+      }
+
+      function setSync(message, isError = false) {
+        hudSync.textContent = message;
+        hudSync.classList.toggle('is-error', isError);
+      }
+
+      function formatCountdown(dueAt) {
+        const delta = new Date(dueAt).getTime() - Date.now();
+        if (Number.isNaN(delta)) return '--';
+        if (delta <= 0) return 'NOW';
+        const minutes = Math.floor(delta / 60000);
+        if (minutes < 60) return `${minutes}M`;
+        const hours = Math.floor(minutes / 60);
+        if (hours < 24) return `${hours}H ${minutes % 60}M`;
+        return `${Math.floor(hours / 24)}D ${hours % 24}H`;
+      }
+
+      function shortEventLabel(event) {
+        const dao = String(event.dao_name || 'DAO')
+          .replace(/\s+DAO\b.*$/i, '')
+          .split(/\s+/)[0]
+          .toUpperCase();
+        const type = event.event_type === 'VOTE_DEADLINE' ? 'VOTE' : 'CALL';
+        return `${dao} ${type}`;
+      }
+
+      function currentProposal() {
+        return proposals[proposalIndex] || null;
+      }
+
+      function positionRawTextDialog() {
+        const bounds = g2Screen.getBoundingClientRect();
+        rawTextDialog.style.left = `${bounds.left}px`;
+        rawTextDialog.style.top = `${bounds.top}px`;
+        rawTextDialog.style.width = `${bounds.width}px`;
+        rawTextDialog.style.height = `${bounds.height}px`;
+      }
+
+      function openRawText(trigger) {
+        const proposal = currentProposal();
+        if (!proposal || rawTextDialog.open) return;
+        lastRawTextTrigger = trigger;
+        rawTextTitle.textContent = `${proposal.dao_name} // ${proposal.title}`;
+        rawTextBody.textContent = proposal.raw_text || 'NO RAW TEXT AVAILABLE';
+        rawTextBody.scrollTop = 0;
+        positionRawTextDialog();
+        rawTextDialog.showModal();
+        g2Screen.inert = true;
+        rawTextBody.focus();
+      }
+
+      function closeRawText() {
+        if (!rawTextDialog.open) return;
+        rawTextDialog.close();
+      }
+
+      function currentEvent() {
+        return events[eventIndex] || null;
+      }
+
+      function updateActionHighlight() {
+        const buttons =
+          mode === 'feed'
+            ? [voteForButton, voteAgainstButton, quickReplyButton]
+            : [ackButton];
+        buttons.forEach((button, index) => {
+          button.classList.toggle('is-highlighted', index === actionIndex);
+        });
+      }
+
+      function renderFeed() {
+        const proposal = currentProposal();
+        const hasProposal = Boolean(proposal);
+        summaryCards.forEach((card) => {
+          card.disabled = !hasProposal;
+        });
+        prevButton.disabled = !hasProposal || actionInProgress;
+        nextButton.disabled = !hasProposal || actionInProgress;
+        voteForButton.disabled = !hasProposal || actionInProgress;
+        voteAgainstButton.disabled = !hasProposal || actionInProgress;
+        quickReplyButton.disabled = !hasProposal || actionInProgress;
+        tgDigestButton.disabled = digestInProgress;
+
+        if (!proposal) {
+          daoName.textContent = 'DAO LENS';
+          proposalTitle.textContent = 'NO PROPOSALS YET';
+          proposalPosition.textContent = '--/--';
+          card1.textContent = 'WAITING';
+          card2.textContent = 'WAITING';
+          card3.textContent = 'WAITING';
+          card1Label.textContent = '[1] TL;DR';
+          card2Label.textContent = '[2] RISK';
+          card3Label.textContent = '[3] ACTION';
+          statusBadge.textContent = urgentAlert ? '[URGENT]' : 'PENDING';
+          if (digestInProgress) {
+            proposalTitle.textContent = 'SUMMARIZING TG GROUP...';
+            statusBadge.textContent = '[WORKING]';
+          }
+          return;
+        }
+
+        proposalIndex = Math.max(0, Math.min(proposalIndex, proposals.length - 1));
+        const active = currentProposal();
+        const digest = active.dao_name === 'TG GROUP DIGEST';
+        daoName.textContent = active.dao_name;
+        proposalTitle.textContent = active.title;
+        proposalPosition.textContent = `${String(proposalIndex + 1).padStart(2, '0')}/${String(proposals.length).padStart(2, '0')}`;
+        card1.textContent = active.card1_tldr;
+        card2.textContent = active.card2_risk;
+        card3.textContent = active.card3_action;
+        card1Label.textContent = digest ? '[1] HOT TOPIC' : '[1] TL;DR';
+        card2Label.textContent = digest ? '[2] KEY ALERT' : '[2] RISK';
+        card3Label.textContent = '[3] ACTION';
+        statusBadge.textContent =
+          urgentAlert || active.is_urgent
+            ? '[URGENT]'
+            : active.vote_status || 'PENDING';
+        if (digestInProgress) {
+          proposalTitle.textContent = 'SUMMARIZING TG GROUP...';
+          statusBadge.textContent = '[WORKING]';
+        }
+      }
+
+      function renderRadar() {
+        eventIndex = Math.max(0, Math.min(eventIndex, Math.max(events.length - 1, 0)));
+        prevButton.disabled = events.length === 0 || actionInProgress;
+        nextButton.disabled = events.length === 0 || actionInProgress;
+        ackButton.disabled = !currentEvent() || actionInProgress;
+        radarList.replaceChildren();
+
+        if (events.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'radar-row';
+          empty.innerHTML =
+            '<span class="radar-index">--</span><span class="radar-copy"><span class="radar-title">NO UPCOMING EVENTS</span><span class="radar-meta">RUN A DEMO OR SYNC SNAPSHOT</span></span><span class="radar-time">--</span>';
+          radarList.append(empty);
+          statusBadge.textContent = urgentAlert ? '[URGENT]' : 'CLEAR';
+          return;
+        }
+
+        const start = Math.max(
+          0,
+          Math.min(eventIndex - 1, Math.max(events.length - 3, 0)),
+        );
+        const visible = events.slice(start, start + 3);
+        visible.forEach((event, offset) => {
+          const index = start + offset;
+          const row = document.createElement('button');
+          row.type = 'button';
+          row.className = `radar-row${index === eventIndex ? ' is-active' : ''}`;
+          row.setAttribute('role', 'option');
+          row.setAttribute('aria-selected', String(index === eventIndex));
+          row.dataset.eventId = String(event.id);
+
+          const number = document.createElement('span');
+          number.className = 'radar-index';
+          number.textContent = String(index + 1).padStart(2, '0');
+
+          const copy = document.createElement('span');
+          copy.className = 'radar-copy';
+          const title = document.createElement('span');
+          title.className = 'radar-title';
+          title.textContent = event.title;
+          const meta = document.createElement('span');
+          meta.className = 'radar-meta';
+          meta.textContent = `${event.dao_name} // ${event.event_type === 'VOTE_DEADLINE' ? 'VOTE DEADLINE' : 'GOVERNANCE CALL'} // ${event.status}`;
+          copy.append(title, meta);
+
+          const time = document.createElement('span');
+          time.className = 'radar-time';
+          time.textContent = formatCountdown(event.due_at);
+
+          row.append(number, copy, time);
+          row.addEventListener('click', () => {
+            eventIndex = index;
+            actionIndex = 0;
+            render();
+          });
+          row.addEventListener('dblclick', () => {
+            eventIndex = index;
+            acknowledgeCurrentEvent();
+          });
+          radarList.append(row);
+        });
+
+        statusBadge.textContent = urgentAlert
+          ? '[URGENT]'
+          : currentEvent()?.status || 'UPCOMING';
+      }
+
+      function render() {
+        const feedMode = mode === 'feed';
+        modeButton.textContent = feedMode ? '[FEED]' : '[RADAR]';
+        modeButton.classList.toggle('is-radar', !feedMode);
+        feedHeader.hidden = !feedMode;
+        feedCards.hidden = !feedMode;
+        feedActions.hidden = !feedMode;
+        radarList.hidden = feedMode;
+        ackButton.hidden = feedMode;
+
+        const nextEvent = events[0];
+        statusCountdown.textContent = nextEvent
+          ? `NEXT: ${shortEventLabel(nextEvent)} ${formatCountdown(nextEvent.due_at)}`
+          : 'NEXT: CLEAR';
+        statusBadge.classList.toggle(
+          'is-urgent',
+          Boolean(urgentAlert || currentProposal()?.is_urgent),
+        );
+
+        if (feedMode) renderFeed();
+        else renderRadar();
+        updateActionHighlight();
+        updateNativeHud();
+      }
+
+      function moveSelection(direction) {
+        if (mode === 'feed') {
+          if (proposals.length === 0) return;
+          proposalIndex =
+            (proposalIndex + direction + proposals.length) % proposals.length;
+        } else {
+          if (events.length === 0) return;
+          eventIndex = (eventIndex + direction + events.length) % events.length;
+        }
+        actionIndex = 0;
+        render();
+      }
+
+      function toggleMode() {
+        mode = mode === 'feed' ? 'radar' : 'feed';
+        actionIndex = 0;
+        render();
+      }
+
+      function moveAction(direction) {
+        const count = mode === 'feed' ? 3 : 1;
+        actionIndex = (actionIndex + direction + count) % count;
+        updateActionHighlight();
+        updateNativeHud();
+      }
+
+      async function postJson(url, options = {}) {
+        const response = await fetch(url, {
+          headers: { 'Content-Type': 'application/json' },
+          ...options,
+        });
+        const payload = await response.json();
+        if (!response.ok) {
+          throw new Error(payload.error || `Request failed (${response.status}).`);
+        }
+        return payload;
+      }
+
+      async function runTelegramDigest() {
+        if (digestInProgress || rawTextDialog.open) return;
+        digestInProgress = true;
+        mode = 'feed';
+        render();
+        setStatus('Summarizing Telegram group…');
+        setSync('TG DIGEST');
+
+        try {
+          const payload = await postJson('/api/digest', {
+            method: 'POST',
+            body: JSON.stringify({}),
+          });
+          if (payload.status === 'NO_MESSAGES') {
+            setStatus(payload.message || 'No Telegram group messages are buffered yet.');
+            setSync('NO TG MESSAGES');
+            return;
+          }
+
+          digestInProgress = false;
+          tgDigestButton.disabled = false;
+          proposals = [
+            payload,
+            ...proposals.filter((proposal) => proposal.id !== payload.id),
+          ];
+          latestProposalId = payload.id;
+          proposalIndex = 0;
+          mode = 'feed';
+          render();
+          setStatus(
+            payload.telegramDelivered
+              ? 'Telegram group digest sent.'
+              : 'Digest saved; link a Telegram chat for write-back.',
+          );
+          setSync('DIGEST READY');
+          await refreshState();
+          mode = 'feed';
+          proposalIndex = 0;
+          render();
+        } catch (error) {
+          setStatus(error.message, true);
+          setSync('DIGEST RETRY', true);
+        } finally {
+          digestInProgress = false;
+          tgDigestButton.disabled = false;
+          tgDigestButton.textContent = '[TG DIGEST]';
+          render();
+        }
+      }
+
+      async function submitDecision(decision) {
+        const proposal = currentProposal();
+        if (!proposal || actionInProgress || rawTextDialog.open) return;
+        actionInProgress = true;
+        render();
+        setStatus(`Writing ${decision} to Telegram…`);
+
+        try {
+          const payload = await postJson(`/api/proposals/${proposal.id}/action`, {
+            method: 'POST',
+            body: JSON.stringify({ decision }),
+          });
+          const index = proposals.findIndex((item) => item.id === proposal.id);
+          if (index >= 0) proposals[index] = payload.proposal;
+          setStatus(
+            payload.telegramDelivered
+              ? `Telegram confirmed: ${decision}.`
+              : `Saved ${decision}; link a Telegram chat for write-back.`,
+          );
+          setSync('ACTION SENT');
+          await refreshState();
+        } catch (error) {
+          setStatus(error.message, true);
+        } finally {
+          actionInProgress = false;
+          render();
+        }
+      }
+
+      async function acknowledgeCurrentEvent() {
+        const event = currentEvent();
+        if (!event || actionInProgress || rawTextDialog.open) return;
+        actionInProgress = true;
+        render();
+        setStatus('Acknowledging deadline…');
+
+        try {
+          await postJson(`/api/events/${event.id}/ack`, {
+            method: 'POST',
+            body: JSON.stringify({}),
+          });
+          setStatus(`Acknowledged: ${event.title}.`);
+          setSync('RADAR ACK');
+          await refreshState();
+        } catch (error) {
+          setStatus(error.message, true);
+        } finally {
+          actionInProgress = false;
+          render();
+        }
+      }
+
+      function confirmHighlightedAction() {
+        if (actionInProgress || rawTextDialog.open) return;
+        if (mode === 'radar') {
+          acknowledgeCurrentEvent();
+          return;
+        }
+        const decisions = ['VOTED FOR', 'VOTED AGAINST', 'REPLIED: REVIEWING'];
+        submitDecision(decisions[actionIndex] || decisions[0]);
+      }
+
+      async function refreshState() {
+        if (refreshInProgress) return;
+        refreshInProgress = true;
+
+        try {
+          const response = await fetch('/api/state', { cache: 'no-store' });
+          if (!response.ok) {
+            throw new Error(`State sync failed (${response.status}).`);
+          }
+          const payload = await response.json();
+          if (!Array.isArray(payload.proposals) || !Array.isArray(payload.events)) {
+            throw new Error('State sync returned invalid data.');
+          }
+
+          const incomingProposals = payload.proposals;
+          const newestId = incomingProposals[0]?.id ?? null;
+          if (newestId !== latestProposalId) {
+            latestProposalId = newestId;
+            proposalIndex = 0;
+          }
+          proposals = incomingProposals;
+          events = payload.events
+            .slice()
+            .sort(
+              (left, right) =>
+                new Date(left.due_at).getTime() - new Date(right.due_at).getTime(),
+            );
+          urgentAlert = payload.urgentAlert || null;
+
+          const urgentId = urgentAlert?.id ?? null;
+          if (initialStateLoaded && urgentId && urgentId !== latestUrgentId) {
+            mode = 'radar';
+            const index = events.findIndex((event) => event.id === urgentId);
+            eventIndex = index >= 0 ? index : 0;
+            setStatus(`Urgent: ${urgentAlert.title}.`);
+          }
+          latestUrgentId = urgentId;
+          initialStateLoaded = true;
+          render();
+          setSync('SYNC 2S');
+        } catch (error) {
+          setSync('SYNC RETRY', true);
+          if (!initialStateLoaded) setStatus(error.message, true);
+        } finally {
+          refreshInProgress = false;
+        }
+      }
+
+      async function analyzeText(rawText) {
+        const text = rawText.trim();
+        if (!text) {
+          setStatus('Enter a DAO proposal first.', true);
+          return;
+        }
+        if (actionInProgress) return;
+        actionInProgress = true;
+        analyzeButton.disabled = true;
+        analyzeButton.textContent = 'Analyzing…';
+        setStatus('Analyzing with Gemini…');
+
+        try {
+          const proposal = await postJson('/api/analyze', {
+            method: 'POST',
+            body: JSON.stringify({ text }),
+          });
+          proposals = [
+            proposal,
+            ...proposals.filter((item) => item.id !== proposal.id),
+          ];
+          latestProposalId = proposal.id;
+          proposalIndex = 0;
+          mode = 'feed';
+          proposalText.value = '';
+          render();
+          setSync('PUSHED NOW');
+          setStatus(`Pushed proposal #${proposal.id} to the G2 HUD.`);
+          await refreshState();
+        } catch (error) {
+          setStatus(error.message, true);
+        } finally {
+          actionInProgress = false;
+          analyzeButton.disabled = false;
+          analyzeButton.textContent = 'Analyze Proposal';
+          render();
+        }
+      }
+
+      async function runDemoAction(button, url, message) {
+        if (demoInProgress) return;
+        demoInProgress = true;
+        button.disabled = true;
+        setStatus(message);
+        try {
+          const payload = await postJson(url, {
+            method: 'POST',
+            body: JSON.stringify({}),
+          });
+          if (url === '/api/sync-snapshot') {
+            setStatus(payload.message || 'Snapshot sync complete.');
+          } else if (url === '/api/seed-demo') {
+            mode = 'radar';
+            setStatus(
+              `Inserted ${payload.messagesInserted} messages, extracted ${payload.eventsInserted} events, and pushed the digest.`,
+            );
+          } else {
+            mode = 'radar';
+            setStatus('Urgent vote alert created for 10 minutes from now.');
+          }
+          await refreshState();
+        } catch (error) {
+          setStatus(error.message, true);
+        } finally {
+          demoInProgress = false;
+          button.disabled = false;
+          render();
+        }
+      }
+
+      function stopVoiceRecognition() {
+        if (recognition) {
+          recognition.onend = null;
+          recognition.stop();
+          recognition = null;
+        }
+        voiceButton.textContent = 'Voice Ask (Mic)';
+      }
+
+      function startVoiceRecognition() {
+        const SpeechRecognition =
+          window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRecognition) {
+          setStatus('Web Speech API is not available in this browser.', true);
+          return;
+        }
+
+        recognition = new SpeechRecognition();
+        recognition.lang = 'en-US';
+        recognition.interimResults = true;
+        recognition.continuous = false;
+        voiceButton.textContent = 'Listening…';
+
+        recognition.onresult = (event) => {
+          let transcript = '';
+          for (let index = event.resultIndex; index < event.results.length; index += 1) {
+            transcript += event.results[index][0].transcript;
+          }
+          proposalText.value = transcript;
+          if (event.results[event.results.length - 1].isFinal) {
+            stopVoiceRecognition();
+            analyzeText(transcript);
+          }
+        };
+        recognition.onerror = (event) => {
+          setStatus(`Voice input failed: ${event.error}.`, true);
+        };
+        recognition.onend = () => {
+          recognition = null;
+          voiceButton.textContent = 'Voice Ask (Mic)';
+        };
+
+        try {
+          recognition.start();
+          setStatus('Listening for a DAO proposal or question…');
+        } catch (error) {
+          recognition = null;
+          voiceButton.textContent = 'Voice Ask (Mic)';
+          setStatus(error.message, true);
+        }
+      }
+
+      function nativeContent() {
+        const next = events[0];
+        const countdown = next
+          ? `NEXT ${shortEventLabel(next)} ${formatCountdown(next.due_at)}`
+          : 'NEXT CLEAR';
+        if (digestInProgress) {
+          return [
+            'DAO LENS // TG GROUP DIGEST',
+            'SUMMARIZING TG GROUP...',
+            countdown,
+          ].join('\n');
+        }
+        if (mode === 'radar') {
+          const event = currentEvent();
+          return [
+            '[RADAR]',
+            event ? `${event.dao_name} // ${event.title}` : 'NO UPCOMING EVENTS',
+            event ? formatCountdown(event.due_at) : '--',
+            countdown,
+            'ENTER ACK // M FEED',
+          ]
+            .join('\n')
+            .slice(0, 480);
+        }
+        const proposal = currentProposal();
+        if (!proposal) return ['DAO LENS // G2', 'NO PROPOSALS', countdown].join('\n');
+        return [
+          `[FEED] ${proposal.dao_name} // ${proposal.vote_status}`,
+          proposal.title,
+          `1 ${proposal.card1_tldr}`,
+          `2 ${proposal.card2_risk}`,
+          `3 ${proposal.card3_action}`,
+          countdown,
+        ]
+          .join('\n')
+          .slice(0, 480);
+      }
+
+      async function updateNativeHud() {
+        if (!bridge || !nativePageReady) return;
+        const content = nativeContent();
+        if (content === lastNativeContent) return;
+        lastNativeContent = content;
+        try {
+          await bridge.textContainerUpgrade({
+            containerID: 1,
+            containerName: 'dao-lens-hud',
+            content,
+            textColor: 4,
+          });
+        } catch (error) {
+          nativePageReady = false;
+          linkStatus.textContent = 'LINK: EVENT ONLY';
+          console.warn('Even Hub text update failed:', error);
+        }
+      }
+
+      function handleEvenHubEvent(event) {
+        if (rawTextDialog.open) return;
+        const eventType =
+          event.sysEvent?.eventType ??
+          event.listEvent?.eventType ??
+          event.textEvent?.eventType ??
+          0;
+        if (
+          eventType === OsEventTypeList.SCROLL_TOP_EVENT ||
+          eventType === 1
+        ) {
+          moveSelection(-1);
+        } else if (
+          eventType === OsEventTypeList.SCROLL_BOTTOM_EVENT ||
+          eventType === 2
+        ) {
+          moveSelection(1);
+        } else if (
+          eventType === OsEventTypeList.DOUBLE_CLICK_EVENT ||
+          eventType === OsEventTypeList.CLICK_EVENT ||
+          eventType === 3 ||
+          eventType === 0
+        ) {
+          confirmHighlightedAction();
+        } else if (
+          eventType === OsEventTypeList.LONG_PRESS_EVENT ||
+          eventType === 9
+        ) {
+          void runTelegramDigest();
+        }
+      }
+
+      async function connectEvenHub() {
+        let timeoutId;
+        let unsubscribeEvents = null;
+        try {
+          const waiting = waitForEvenAppBridge();
+          const timeout = new Promise((_, reject) => {
+            timeoutId = window.setTimeout(
+              () => reject(new Error('Even App bridge unavailable')),
+              1500,
+            );
+          });
+          bridge = await Promise.race([waiting, timeout]);
+          window.clearTimeout(timeoutId);
+
+          if (
+            typeof window.flutter_inappwebview?.callHandler !== 'function'
+          ) {
+            bridge = null;
+            linkStatus.textContent = 'LINK: WEB FALLBACK';
+            return;
+          }
+
+          unsubscribeEvents = bridge.onEvenHubEvent(handleEvenHubEvent);
+          const result = await bridge.createStartUpPageContainer({
+            containerTotalNum: 1,
+            textObject: [
+              {
+                xPosition: 0,
+                yPosition: 0,
+                width: 576,
+                height: 288,
+                containerID: 1,
+                containerName: 'dao-lens-hud',
+                content: 'DAO LENS // G2',
+                textColor: 4,
+                isEventCapture: 1,
+              },
+            ],
+          });
+          nativePageReady = result === StartUpPageCreateResult.success;
+          linkStatus.textContent = nativePageReady
+            ? 'LINK: G2 NATIVE'
+            : 'LINK: WEB FALLBACK';
+
+          if (nativePageReady) {
+            updateNativeHud();
+          } else {
+            unsubscribeEvents?.();
+            bridge = null;
+          }
+        } catch (error) {
+          window.clearTimeout(timeoutId);
+          unsubscribeEvents?.();
+          bridge = null;
+          nativePageReady = false;
+          linkStatus.textContent = 'LINK: WEB FALLBACK';
+          console.warn('Even Hub connection unavailable:', error);
+        }
+      }
+
+      prevButton.addEventListener('click', () => moveSelection(-1));
+      nextButton.addEventListener('click', () => moveSelection(1));
+      modeButton.addEventListener('click', toggleMode);
+      voteForButton.addEventListener('click', () => submitDecision('VOTED FOR'));
+      voteAgainstButton.addEventListener('click', () =>
+        submitDecision('VOTED AGAINST'),
+      );
+      quickReplyButton.addEventListener('click', () =>
+        submitDecision('REPLIED: REVIEWING'),
+      );
+      tgDigestButton.addEventListener('click', runTelegramDigest);
+      ackButton.addEventListener('click', acknowledgeCurrentEvent);
+      summaryCards.forEach((card) => {
+        card.addEventListener('click', () => openRawText(card));
+      });
+      rawTextClose.addEventListener('click', closeRawText);
+      rawTextDialog.addEventListener('cancel', (event) => {
+        event.preventDefault();
+        closeRawText();
+      });
+      rawTextDialog.addEventListener('close', () => {
+        g2Screen.inert = false;
+        lastRawTextTrigger?.focus();
+        lastRawTextTrigger = null;
+      });
+      window.addEventListener('resize', () => {
+        if (rawTextDialog.open) positionRawTextDialog();
+      });
+      window.addEventListener('scroll', () => {
+        if (rawTextDialog.open) positionRawTextDialog();
+      });
+
+      g2Hud.addEventListener('dblclick', (event) => {
+        if (
+          rawTextDialog.open ||
+          event.target.closest('button, #raw-text-dialog')
+        ) {
+          return;
+        }
+        confirmHighlightedAction();
+      });
+
+      document.addEventListener('keydown', (event) => {
+        const target = event.target;
+        const isEditing =
+          target instanceof HTMLElement &&
+          (target.matches('input, textarea, select') || target.isContentEditable);
+        if (isEditing || rawTextDialog.open) return;
+
+        const isButton =
+          target instanceof HTMLElement && Boolean(target.closest('button'));
+        if (event.key === 'ArrowLeft') {
+          event.preventDefault();
+          moveSelection(-1);
+        } else if (event.key === 'ArrowRight') {
+          event.preventDefault();
+          moveSelection(1);
+        } else if (event.key === 'ArrowUp') {
+          event.preventDefault();
+          moveAction(-1);
+        } else if (event.key === 'ArrowDown') {
+          event.preventDefault();
+          moveAction(1);
+        } else if (event.key.toLowerCase() === 'm') {
+          event.preventDefault();
+          toggleMode();
+        } else if (event.key === 'Enter') {
+          if (isButton) return;
+          event.preventDefault();
+          confirmHighlightedAction();
+        }
+      });
+
+      analyzeForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        analyzeText(proposalText.value);
+      });
+      voiceButton.addEventListener('click', () => {
+        if (recognition) stopVoiceRecognition();
+        else startVoiceRecognition();
+      });
+      syncButton.addEventListener('click', () =>
+        runDemoAction(syncButton, '/api/sync-snapshot', 'Syncing Snapshot…'),
+      );
+      seedButton.addEventListener('click', () =>
+        runDemoAction(
+          seedButton,
+          '/api/seed-demo',
+          'Simulating a busy Telegram group…',
+        ),
+      );
+      urgentButton.addEventListener('click', () =>
+        runDemoAction(
+          urgentButton,
+          '/api/trigger-urgent',
+          'Creating a 10-minute urgent deadline…',
+        ),
+      );
+
+      render();
+      await refreshState();
+      window.setInterval(refreshState, 2000);
+      void connectEvenHub();
+    </script>
+  </body>
+</html>

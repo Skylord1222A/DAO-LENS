@@ -1,8 +1,8 @@
 node_modules/
-build/
 dist/
-coverage/
+.env
+dao_lens.db
+dao_lens.db-*
+*.sqlite
+*.db-journal
 .DS_Store
-*.log
-.env*
-!.env.example

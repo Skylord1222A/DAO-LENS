@@ -1,0 +1,5 @@
+{
+  "name": "DAO Lens",
+  "entry": "http://localhost:3000",
+  "permissions": ["network", "microphone"]
+}
